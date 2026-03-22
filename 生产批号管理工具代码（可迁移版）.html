@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>睿码系统 - 生产批号管理 (支持数据迁移)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+        }
+        
+        body {
+            background: #f0f2f5;
+            padding: 24px 16px;
+        }
+        
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+            padding: 28px 32px;
+        }
+        
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #1e3c72, #2b4c7c);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            margin-bottom: 28px;
+            text-align: center;
+        }
+        
+        .form-section, .manage-section {
+            margin-bottom: 32px;
+        }
+        
+        .grid-layout {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        
+        label {
+            font-weight: 600;
+            color: #1e466e;
+            font-size: 0.85rem;
+        }
+        
+        input, select, button {
+            padding: 10px 12px;
+            border-radius: 14px;
+            border: 1px solid #cfdee9;
+            background: white;
+            font-size: 0.95rem;
+            transition: 0.2s;
+            outline: none;
+        }
+        
+        button {
+            background: #2c7da0;
+            color: white;
+            border: none;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        
+        button:hover {
+            background: #1f5e7a;
+            transform: translateY(-1px);
+        }
+        
+        button.secondary {
+            background: #5f6c7a;
+        }
+        
+        button.danger {
+            background: #c0392b;
+        }
+        button.danger:hover {
+            background: #a82315;
+        }
+        
+        button.export {
+            background: #2b7a4b;
+        }
+        
+        .result-box {
+            background: #eef4fc;
+            border-radius: 20px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 5px solid #2c7da0;
+        }
+        
+        #generatedCode {
+            font-size: 30px;
+            font-weight: 800;
+            font-family: monospace;
+            color: #155f7c;
+            background: #ffffffcc;
+            padding: 12px;
+            border-radius: 18px;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+        
+        .history-list {
+            margin-top: 18px;
+            border: 1px solid #e2edf2;
+            border-radius: 20px;
+            background: #ffffff;
+            height: 360px;
+            overflow-y: auto;
+        }
+        
+        .history-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid #eef2f6;
+        }
+        
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+        
+        .history-code {
+            font-weight: 700;
+            font-family: monospace;
+            color: #1f6e8c;
+            background: #e9f0f5;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+        }
+        
+        .tier-selector {
+            background: #f8fafd;
+            padding: 20px;
+            border-radius: 24px;
+            margin: 20px 0;
+        }
+        .tier-selector .row {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            margin-bottom: 16px;
+        }
+        .tier-selector .form-group {
+            flex: 1;
+            min-width: 150px;
+        }
+        .selected-info {
+            background: #eef2fa;
+            padding: 12px 16px;
+            border-radius: 20px;
+            margin: 12px 0;
+            font-size: 0.9rem;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .warning {
+            color: #d9534f;
+            font-size: 0.7rem;
+            margin-top: 4px;
+            display: none;
+        }
+        .warning.show {
+            display: block;
+        }
+        /* 模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-card {
+            background: white;
+            border-radius: 28px;
+            padding: 24px;
+            width: 320px;
+            max-width: 90%;
+            box-shadow: 0 20px 30px rgba(0,0,0,0.2);
+        }
+        .modal-card input {
+            width: 100%;
+            margin: 12px 0;
+        }
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        @media (max-width: 700px) {
+            .container { padding: 18px; }
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+<div class="container">
+    <h1>🏭 编码生成器 · 生产批号管理系统</h1>
+    
+    <!-- 生成区域 -->
+    <div class="form-section">
+        <div class="grid-layout">
+            <div class="form-group"><label>📅 年份</label><select id="year"></select></div>
+            <div class="form-group"><label>📆 月份</label><select id="month"></select></div>
+            <div class="form-group"><label>📌 日期</label><select id="day"></select></div>
+            <div class="form-group"><label>🌍 国家</label><select id="country"></select><div class="warning" id="countryWarning">编号必须为两位数字</div></div>
+            <div class="form-group"><label>🗺️ 省份</label><select id="province"></select><div class="warning" id="provinceWarning">编号必须为两位数字</div></div>
+            <div class="form-group"><label>🏥 医院</label><select id="hospital"></select><div class="warning" id="hospitalWarning">编号必须为两位数字</div></div>
+            <div class="form-group"><label>🧑‍⚕️ 患者姓名</label><input type="text" id="patientName" placeholder="请输入真实姓名"></div>
+        </div>
+        <div class="btn-group" style="display: flex; gap: 12px; margin: 20px 0;">
+            <button id="generateBtn">✨ 生成编码</button>
+            <button id="resetBtn" class="secondary">🔄 重置表单</button>
+        </div>
+        <div class="result-box">
+            <h3>📦 最新生产批号</h3>
+            <div id="generatedCode">—— 未生成 ——</div>
+            <div id="patientInfo">等待生成编码</div>
+        </div>
+    </div>
+    
+    <!-- 快速添加三级信息 -->
+    <div class="manage-section">
+        <h2>🏷️ 快速添加三级信息</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap: 14px; background:#f8fafd; padding:20px; border-radius:24px;">
+            <input type="text" id="addCountryCode" placeholder="国家编号(两位)" maxlength="2">
+            <input type="text" id="addCountryName" placeholder="国家名称">
+            <input type="text" id="addProvinceCode" placeholder="省份编号(两位)" maxlength="2">
+            <input type="text" id="addProvinceName" placeholder="省份名称">
+            <input type="text" id="addHospitalCode" placeholder="医院编号(两位)" maxlength="2">
+            <input type="text" id="addHospitalName" placeholder="医院名称">
+            <button id="addTierBtn">➕ 添加完整三级</button>
+        </div>
+    </div>
+    
+    <!-- 三级架构管理（级联选择 + 编辑/删除） -->
+    <div class="manage-section">
+        <h2>✏️ 三级架构管理 (编辑/删除)</h2>
+        <div class="tier-selector">
+            <div class="row">
+                <div class="form-group">
+                    <label>选择国家</label>
+                    <select id="editCountrySelect">
+                        <option value="">-- 请选择国家 --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>选择省份</label>
+                    <select id="editProvinceSelect" disabled>
+                        <option value="">-- 请先选择国家 --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>选择医院</label>
+                    <select id="editHospitalSelect" disabled>
+                        <option value="">-- 请先选择省份 --</option>
+                    </select>
+                </div>
+            </div>
+            <div id="selectedItemInfo" class="selected-info">
+                💡 请从上方选择要编辑或删除的条目
+            </div>
+            <div class="action-buttons" id="actionButtons" style="display: none;">
+                <button id="editSelectedBtn" class="secondary">✏️ 编辑所选</button>
+                <button id="deleteSelectedBtn" class="danger">🗑️ 删除所选</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 今日记录区域 + 数据迁移工具 -->
+    <div class="manage-section">
+        <h2>📋 今日生成记录</h2>
+        <div style="display:flex; gap:12px; margin:12px 0; flex-wrap:wrap;">
+            <button id="exportExcelBtn" class="export">📎 导出Excel</button>
+            <button id="clearHistoryBtn" class="secondary">🗑️ 清空今日记录</button>
+            <button id="exportAllDataBtn" class="export" style="background:#2c7da0;">💾 导出所有数据 (迁移用)</button>
+            <button id="importDataBtn" class="secondary">📂 导入数据 (恢复/迁移)</button>
+            <input type="file" id="importFileInput" accept=".json" style="display:none;">
+        </div>
+        <div id="historyList" class="history-list"><div class="empty-history">暂无今日记录</div></div>
+    </div>
+</div>
+
+<!-- 编辑模态框 -->
+<div id="editModal" class="modal">
+    <div class="modal-card">
+        <h3 id="modalTitle">编辑信息</h3>
+        <input type="text" id="editCode" placeholder="编号 (两位数字)" maxlength="2">
+        <input type="text" id="editName" placeholder="名称">
+        <div class="modal-buttons">
+            <button id="modalCancelBtn" class="secondary">取消</button>
+            <button id="modalConfirmBtn">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- 存储KEY ----------
+    const STORAGE_TIER = 'code_generator_tier_data_v5';
+    const STORAGE_SERIAL = 'code_generator_serials_v5';
+    const STORAGE_HISTORY = 'code_generator_history_v5';
+    
+    let currentEditTarget = null; // { type, countryIdx, provinceIdx, hospitalIdx, oldCode, oldName }
+    
+    // 辅助函数
+    const formatTwoDigit = (num) => String(Number(num)).padStart(2, '0');
+    const isValidTwoDigitCode = (code) => /^\d{2}$/.test(code);
+    
+    // 日期相关
+    function updateDayOptions() {
+        const year = parseInt(document.getElementById('year').value,10);
+        const month = parseInt(document.getElementById('month').value,10);
+        const daySelect = document.getElementById('day');
+        let days = new Date(year, month, 0).getDate();
+        daySelect.innerHTML = '';
+        for(let i=1;i<=days;i++) {
+            let val = formatTwoDigit(i);
+            let opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = val;
+            if(i === new Date().getDate()) opt.selected = true;
+            daySelect.appendChild(opt);
+        }
+    }
+    function initDateSelectors() {
+        const yearSel = document.getElementById('year');
+        const curYear = new Date().getFullYear();
+        for(let y=curYear-5; y<=curYear+5; y++) {
+            let opt = document.createElement('option');
+            opt.value = y;
+            opt.textContent = y;
+            if(y===curYear) opt.selected = true;
+            yearSel.appendChild(opt);
+        }
+        const monthSel = document.getElementById('month');
+        for(let m=1;m<=12;m++) {
+            let val = formatTwoDigit(m);
+            let opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = `${val}月`;
+            if(m===new Date().getMonth()+1) opt.selected = true;
+            monthSel.appendChild(opt);
+        }
+        updateDayOptions();
+        yearSel.addEventListener('change', updateDayOptions);
+        monthSel.addEventListener('change', updateDayOptions);
+    }
+    
+    // 默认数据
+    function initDefaultTier() {
+        if(!localStorage.getItem(STORAGE_TIER)) {
+            const def = [{ code:'86', name:'中国', provinces:[{ code:'30', name:'广东省', hospitals:[{ code:'01', name:'佛山第一人民医院' }] }] }];
+            localStorage.setItem(STORAGE_TIER, JSON.stringify(def));
+        }
+    }
+    
+    // 生成区域联动
+    function loadCountries() {
+        const tier = JSON.parse(localStorage.getItem(STORAGE_TIER)||'[]');
+        const countrySel = document.getElementById('country');
+        countrySel.innerHTML = '';
+        tier.forEach(c => {
+            let opt = document.createElement('option');
+            opt.value = c.code;
+            opt.textContent = `${c.code} - ${c.name}`;
+            countrySel.appendChild(opt);
+        });
+        if(tier.length) triggerProvinceUpdate();
+    }
+    function loadProvinces(countryCode) {
+        const tier = JSON.parse(localStorage.getItem(STORAGE_TIER)||'[]');
+        const provinceSel = document.getElementById('province');
+        const country = tier.find(c=>c.code===countryCode);
+        provinceSel.innerHTML = '';
+        if(!country || !country.provinces?.length) {
+            provinceSel.disabled=true;
+            provinceSel.innerHTML='<option>暂无省份</option>';
+            loadHospitals(countryCode,'');
+            return;
+        }
+        provinceSel.disabled=false;
+        country.provinces.forEach(p=>{
+            let opt=document.createElement('option');
+            opt.value=p.code;
+            opt.textContent=`${p.code} - ${p.name}`;
+            provinceSel.appendChild(opt);
+        });
+        loadHospitals(countryCode, provinceSel.value);
+    }
+    function loadHospitals(countryCode, provinceCode) {
+        const tier = JSON.parse(localStorage.getItem(STORAGE_TIER)||'[]');
+        const hospitalSel = document.getElementById('hospital');
+        const country = tier.find(c=>c.code===countryCode);
+        if(!country || !provinceCode) { hospitalSel.disabled=true; hospitalSel.innerHTML='<option>请先选择省份</option>'; return; }
+        const province = country.provinces?.find(p=>p.code===provinceCode);
+        hospitalSel.innerHTML='';
+        if(!province || !province.hospitals?.length) {
+            hospitalSel.disabled=true;
+            hospitalSel.innerHTML='<option>暂无医院</option>';
+            return;
+        }
+        hospitalSel.disabled=false;
+        province.hospitals.forEach(h=>{
+            let opt=document.createElement('option');
+            opt.value=h.code;
+            opt.textContent=`${h.code} - ${h.name}`;
+            hospitalSel.appendChild(opt);
+        });
+    }
+    function triggerProvinceUpdate() { loadProvinces(document.getElementById('country').value); }
+    function triggerHospitalUpdate() { loadHospitals(document.getElementById('country').value, document.getElementById('province').value); }
+    
+    // 获取名称
+    function getFullNames(countryCode, provinceCode, hospitalCode) {
+        const tier=JSON.parse(localStorage.getItem(STORAGE_TIER)||'[]');
+        const c=tier.find(c=>c.code===countryCode);
+        let cn=c?.name||'未知', pn='未知', hn='未知';
+        if(c && provinceCode) {
+            let p=c.provinces?.find(p=>p.code===provinceCode);
+            pn=p?.name||'未知';
+            if(p && hospitalCode) { let h=p.hospitals?.find(h=>h.code===hospitalCode); hn=h?.name||'未知'; }
+        }
+        return { countryName:cn, provinceName:pn, hospitalName:hn };
+    }
+    
+    // 序列号
+    function getNextSerial(year,month,day,countryCode,provinceCode,hospitalCode) {
+        const key = `${year}${month}${day}_${countryCode}_${provinceCode}_${hospitalCode}`;
+        let map = JSON.parse(localStorage.getItem(STORAGE_SERIAL)||'{}');
+        let cur = (map[key]||0)+1;
+        map[key]=cur;
+        localStorage.setItem(STORAGE_SERIAL,JSON.stringify(map));
+        return formatTwoDigit(cur);
+    }
+    
+    // 保存记录
+    function saveRecord(record) {
+        let hist = JSON.parse(localStorage.getItem(STORAGE_HISTORY)||'[]');
+        if(!Array.isArray(hist)) hist=[];
+        hist.unshift(record);
+        localStorage.setItem(STORAGE_HISTORY,JSON.stringify(hist.slice(0,2000)));
+    }
+    
+    // 渲染今日记录
+    function renderTodayHistory() {
+        let hist = JSON.parse(localStorage.getItem(STORAGE_HISTORY)||'[]');
+        const today = new Date();
+        const todayStr = `${today.getFullYear()}${formatTwoDigit(today.getMonth()+1)}${formatTwoDigit(today.getDate())}`;
+        const todayRec = hist.filter(r=> (r.recordDate===todayStr) || (`${r.year}${r.month}${r.day}`===todayStr)).sort((a,b)=>b.timestamp-a.timestamp);
+        const container = document.getElementById('historyList');
+        if(todayRec.length===0) { container.innerHTML='<div class="empty-history">📭 今日暂无生成记录</div>'; return; }
+        let html='';
+        todayRec.forEach((item,idx)=>{
+            html+=`<div class="history-item"><div class="history-header"><span class="history-code">${escapeHtml(item.code)}</span><span class="history-time">${escapeHtml(item.formattedTime)}</span></div><div class="history-details">🏅 序号${idx+1} · 患者：${escapeHtml(item.patientName)} · ${escapeHtml(item.countryName)}/${escapeHtml(item.provinceName)}/${escapeHtml(item.hospitalName)}</div></div>`;
+        });
+        container.innerHTML=html;
+    }
+    function escapeHtml(str){ if(!str) return ''; return str.replace(/[&<>]/g,function(m){if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m;});}
+    
+    // 生成编码
+    function generateCode() {
+        const year=document.getElementById('year').value;
+        const month=document.getElementById('month').value;
+        const day=document.getElementById('day').value;
+        const countryCode=document.getElementById('country').value;
+        const provinceCode=document.getElementById('province').value;
+        const hospitalCode=document.getElementById('hospital').value;
+        const patientName=document.getElementById('patientName').value.trim();
+        if(!patientName) { alert('请输入患者姓名'); return; }
+        if(!countryCode||!provinceCode||!hospitalCode) { alert('请完整选择地区'); return; }
+        const validC=isValidTwoDigitCode(countryCode), validP=isValidTwoDigitCode(provinceCode), validH=isValidTwoDigitCode(hospitalCode);
+        document.getElementById('countryWarning').classList.toggle('show',!validC);
+        document.getElementById('provinceWarning').classList.toggle('show',!validP);
+        document.getElementById('hospitalWarning').classList.toggle('show',!validH);
+        if(!validC||!validP||!validH) { alert('编号必须两位数字'); return; }
+        const {countryName,provinceName,hospitalName}=getFullNames(countryCode,provinceCode,hospitalCode);
+        const shortYear=year.slice(-2);
+        const serial=getNextSerial(year,month,day,countryCode,provinceCode,hospitalCode);
+        const code=`${shortYear}${month}${day}${countryCode}${provinceCode}${hospitalCode}${serial}`;
+        const now=new Date();
+        const record={
+            code, patientName, year, month, day, countryCode, countryName, provinceCode, provinceName, hospitalCode, hospitalName,
+            serial, timestamp:now.getTime(), formattedTime:now.toLocaleString('zh-CN'), recordDate:`${year}${month}${day}`
+        };
+        saveRecord(record);
+        document.getElementById('generatedCode').textContent=code;
+        document.getElementById('patientInfo').innerHTML=`<strong>🧑 患者：</strong>${escapeHtml(patientName)}<br><strong>⏱️ 时间：</strong>${record.formattedTime}<br><strong>📍 路径：</strong>${escapeHtml(countryName)} · ${escapeHtml(provinceName)} · ${escapeHtml(hospitalName)}<br><strong>🔢 序号：</strong>${serial}`;
+        renderTodayHistory();
+    }
+    
+    // ========== 三级管理编辑/删除模块（级联选择） ==========
+    function refreshEditSelectors() {
+        const tier = JSON.parse(localStorage.getItem(STORAGE_TIER)||'[]');
+        const countrySelect = document.getElementById('editCountrySelect');
+        countrySelect.innerHTML = '<option value="">-- 请选择国家 --</option>';
+        tier.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.code;
+            opt.textContent = `${c.code} - ${c.name}`;
+            countrySelect.appendChild(opt);
+        });
+        const provinceSelect = document.getElementById('editProvinceSelect');
+        provinceSelect.innerHTML = '<option value="">-- 请先选择国家 --</option>';
+        provinceSelect.disabled = true;
+        const hospitalSelect = document.getElementById('editHospitalSelect');
+        hospitalSelect.innerHTML = '<option value="">-- 请先选择省份 --</option>';
+        hospitalSelect.disabled = true;
+        document.getElementById('actionButtons').style.display = 'none';
+        document.getElementById('selectedItemInfo').innerHTML = '💡 请从上方选择要编辑或删除的条目';
+    }
+    
+    function onEditCountryChange() {
+        const countryCode = document.getElementById('editCountrySelect').value;
+        const provinceSelect = document.getElementById('editProvinceSelect');
+        const hospitalSelect = document.getElementById('editHospitalSelect');
+        if (!countryCode) {
+            provinceSelect.innerHTML = '<option value="">-- 请先选择国家 --</option>';
+            provinceSelect.disabled = true;
+            hospitalSelect.innerHTML = '<option value="">-- 请先选择省份 --</option>';
+            hospitalSelect.disabled = true;
+            document.getElementById('actionButtons').style.display = 'none';
+            document.getElementById('selectedItemInfo').innerHTML = '💡 请从上方选择要编辑或删除的条目';
+            return;
+        }
+        const tier = JSON.parse(localStorage.getItem(STORAGE_TIER)||'[]');
+        const country = tier.find(c => c.code === countryCode);
+        if (!country || !country.provinces?.length) {
+            provinceSelect.innerHTML = '<option value="">-- 暂无省份 --</option>';
+            provinceSelect.disabled = true;
+            hospitalSelect.innerHTML = '<option value="">-- 请先选择省份 --</option>';
+            hospitalSelect.disabled = true;
+            document.getElementById('actionButtons').style.display = 'flex';
+            document.getElementById('selectedItemInfo').innerHTML = `📍 当前选中：<strong>国家</strong> ${countryCode} - ${country?.name || '未知'}<br>⚠️ 该国家下无省份，可直接编辑或删除国家。`;
+            const countryIdx = tier.findIndex(c => c.code === countryCode);
+            currentEditTarget = { type: 'country', countryIdx, oldCode: countryCode, oldName: country?.name };
+            return;
+        }
+        provinceSelect.disabled = false;
+        provinceSelect.innerHTML = '<option value="">-- 请选择省份 --</option>';
+        country.provinces.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p.code;
+            opt.textContent = `${p.code} - ${p.name}`;
+            provinceSelect.appendChild(opt);
+        });
+        hospitalSelect.innerHTML = '<option value="">-- 请先选择省份 --</option>';
+        hospitalSelect.disabled = true;
+        document.getElementById('actionButtons').style.display = 'none';
+        document.getElementById('selectedItemInfo').innerHTML = '💡 请继续选择省份或医院';
+    }
+    
+    function onEditProvinceChange() {
+        const countryCode = document.getElementById('editCountrySelect').value;
+        const provinceCode = document.getElementById('editProvinceSelect').value;
+        const hospitalSelect = document.getElementById('editHospitalSelect');
+        if (!countryCode || !provinceCode) {
+            hospitalSelect.innerHTML = '<option value="">-- 请先选择省份 --</option>';
+            hospitalSelect.disabled = true;
+            document.getElementById('actionButtons').style.display = 'none';
+            document.getElementById('selectedItemInfo').innerHTML = '💡 请从上方选择要编辑或删除的条目';
+            return;
+        }
+        const tier = JSON.parse(localStorage.getItem(STORAGE_TIER)||'[]');
+        const country = tier.find(c => c.code === countryCode);
+        const province = country?.provinces?.find(p => p.code === provinceCode);
+        if (!province) {
+            hospitalSelect.innerHTML = '<option value="">-- 无效省份 --</option>';
+            hospitalSelect.disabled = true;
+            return;
+        }
+        if (!province.hospitals || province.hospitals.length === 0) {
+            hospitalSelect.innerHTML = '<option value="">-- 暂无医院 --</option>';
+            hospitalSelect.disabled = true;
+            document.getElementById('actionButtons').style.display = 'flex';
+            document.getElementById('selectedItemInfo').innerHTML = `📍 当前选中：<strong>省份</strong> ${provinceCode} - ${province.name}<br>⚠️ 该省份下无医院，可直接编辑或删除省份。`;
+            const countryIdx = tier.findIndex(c => c.code === countryCode);
+            const provinceIdx = country.provinces.findIndex(p => p.code === provinceCode);
+            currentEditTarget = { type: 'province', countryIdx, provinceIdx, oldCode: provinceCode, oldName: province.name };
+            return;
+        }
+        hospitalSelect.disabled = false;
+        hospitalSelect.innerHTML = '<option value="">-- 请选择医院 --</option>';
+        province.hospitals.forEach(h => {
+            const opt = document.createElement('option');
+            opt.value = h.code;
+            opt.textContent = `${h.code} - ${h.name}`;
+            hospitalSelect.appendChild(opt);
+        });
+        document.getElementById('actionButtons').style.display = 'none';
+        document.getElementById('selectedItemInfo').innerHTML = '💡 请继续选择医院，或直接编辑/删除当前省份';
+    }
+    
+    function onEditHospitalChange() {
+        const countryCode = document.getElementById('editCountrySelect').value;
+        const provinceCode = document.getElementById('editProvinceSelect').value;
+        const hospitalCode = document.getElementById('editHospitalSelect').value;
+        if (!countryCode || !provinceCode || !hospitalCode) {
+            document.getElementById('actionButtons').style.display = 'none';
+            document.getElementById('selectedItemInfo').innerHTML = '💡 请从上方选择要编辑或删除的条目';
+            return;
+        }
+        const tier = JSON.parse(localStorage.getItem(STORAGE_TIER)||'[]');
+        const country = tier.find(c => c.code === countryCode);
+        const province = country?.provinces?.find(p => p.code === provinceCode);
+        const hospital = province?.hospitals?.find(h => h.code === hospitalCode);
+        if (hospital) {
+            document.getElementById('actionButtons').style.display = 'flex';
+            document.getElementById('selectedItemInfo').innerHTML = `🏥 当前选中：<strong>医院</strong> ${hospitalCode} - ${hospital.name}<br>所属：${country.name} / ${province.name}`;
+            const countryIdx = tier.findIndex(c => c.code === countryCode);
+            const provinceIdx = country.provinces.findIndex(p => p.code === provinceCode);
+            const hospitalIdx = province.hospitals.findIndex(h => h.code === hospitalCode);
+            currentEditTarget = { type: 'hospital', countryIdx, provinceIdx, hospitalIdx, oldCode: hospitalCode, oldName: hospital.name };
+        } else {
+            document.getElementById('actionButtons').style.display = 'none';
+            document.getElementById('selectedItemInfo').innerHTML = '❓ 未找到对应医院';
+        }
+    }
+    
+    function editSelected() {
+        if (!currentEditTarget) { alert('请先选择要编辑的条目'); return; }
+        const { type, oldCode, oldName } = currentEditTarget;
+        document.getElementById('modalTitle').innerText = `编辑${type==='country'?'国家':type==='province'?'省份':'医院'}`;
+        document.getElementById('editCode').value = oldCode;
+        document.getElementById('editName').value = oldName;
+        document.getElementById('editModal').style.display = 'flex';
+    }
+    
+    function saveEdit() {
+        if (!currentEditTarget) return;
+        const { type, countryIdx, provinceIdx, hospitalIdx, oldCode } = currentEditTarget;
+        let newCode = document.getElementById('editCode').value.trim();
+        let newName = document.getElementById('editName').value.trim();
+        if (!newCode || !newName) { alert('编号和名称不能为空'); return; }
+        newCode = formatTwoDigit(newCode);
+        if (!isValidTwoDigitCode(newCode)) { alert('编号必须为两位数字(00-99)'); return; }
+        const tier = JSON.parse(localStorage.getItem(STORAGE_TIER)||'[]');
+        if (type === 'country') {
+            if (newCode !== oldCode && tier.some((c,idx)=>idx!==countryIdx && c.code===newCode)) {
+                alert(`国家编号 ${newCode} 已存在`); return;
+            }
+            tier[countryIdx].code = newCode;
+            tier[countryIdx].name = newName;
+        } else if (type === 'province') {
+            const country = tier[countryIdx];
+            if (newCode !== oldCode && country.provinces.some((p,idx)=>idx!==provinceIdx && p.code===newCode)) {
+                alert(`该国家下省份编号 ${newCode} 已存在`); return;
+            }
+            country.provinces[provinceIdx].code = newCode;
+            country.provinces[provinceIdx].name = newName;
+        } else {
+            const country = tier[countryIdx];
+            const province = country.provinces[provinceIdx];
+            if (newCode !== oldCode && province.hospitals.some((h,idx)=>idx!==hospitalIdx && h.code===newCode)) {
+                alert(`该省份下医院编号 ${newCode} 已存在`); return;
+            }
+            province.hospitals[hospitalIdx].code = newCode;
+            province.hospitals[hospitalIdx].name = newName;
+        }
+        localStorage.setItem(STORAGE_TIER, JSON.stringify(tier));
+        closeModal();
+        loadCountries();
+        refreshEditSelectors();
+        triggerProvinceUpdate();
+        alert('修改成功！');
+    }
+    
+    function deleteSelected() {
+        if (!currentEditTarget) { alert('请先选择要删除的条目'); return; }
+        const { type, countryIdx, provinceIdx, hospitalIdx } = currentEditTarget;
+        let confirmMsg = '';
+        if (type === 'country') confirmMsg = '删除国家将同时删除其下所有省份和医院，确定吗？';
+        else if (type === 'province') confirmMsg = '删除省份将同时删除其下所有医院，确定吗？';
+        else confirmMsg = '删除医院不可恢复，确定吗？';
+        if (!confirm(confirmMsg)) return;
+        const tier = JSON.parse(localStorage.getItem(STORAGE_TIER)||'[]');
+        if (type === 'country') tier.splice(countryIdx, 1);
+        else if (type === 'province') tier[countryIdx].provinces.splice(provinceIdx, 1);
+        else tier[countryIdx].provinces[provinceIdx].hospitals.splice(hospitalIdx, 1);
+        localStorage.setItem(STORAGE_TIER, JSON.stringify(tier));
+        loadCountries();
+        refreshEditSelectors();
+        triggerProvinceUpdate();
+        alert('删除成功');
+    }
+    
+    function closeModal() { document.getElementById('editModal').style.display = 'none'; currentEditTarget = null; }
+    
+    // 快速添加三级
+    function addFullTier() {
+        let cCode = document.getElementById('addCountryCode').value.trim();
+        let cName = document.getElementById('addCountryName').value.trim();
+        let pCode = document.getElementById('addProvinceCode').value.trim();
+        let pName = document.getElementById('addProvinceName').value.trim();
+        let hCode = document.getElementById('addHospitalCode').value.trim();
+        let hName = document.getElementById('addHospitalName').value.trim();
+        if(!cCode||!cName||!pCode||!pName||!hCode||!hName) { alert('请填写完整'); return; }
+        cCode=formatTwoDigit(cCode); pCode=formatTwoDigit(pCode); hCode=formatTwoDigit(hCode);
+        if(!isValidTwoDigitCode(cCode)||!isValidTwoDigitCode(pCode)||!isValidTwoDigitCode(hCode)) { alert('编号必须两位数字'); return; }
+        let tier = JSON.parse(localStorage.getItem(STORAGE_TIER)||'[]');
+        let countryIdx = tier.findIndex(c=>c.code===cCode);
+        if(countryIdx===-1) {
+            tier.push({ code:cCode, name:cName, provinces:[{ code:pCode, name:pName, hospitals:[{ code:hCode, name:hName }] }] });
+        } else {
+            let country = tier[countryIdx];
+            if(country.name!==cName && confirm(`国家${cCode}现有名称${country.name}，是否更新为${cName}？`)) country.name=cName;
+            let provinceIdx = country.provinces.findIndex(p=>p.code===pCode);
+            if(provinceIdx===-1) {
+                country.provinces.push({ code:pCode, name:pName, hospitals:[{ code:hCode, name:hName }] });
+            } else {
+                let province = country.provinces[provinceIdx];
+                if(province.name!==pName && confirm(`省份${pCode}现有名称${province.name}，是否更新为${pName}？`)) province.name=pName;
+                if(!province.hospitals.some(h=>h.code===hCode)) province.hospitals.push({ code:hCode, name:hName });
+                else alert(`医院${hCode}已存在，未重复添加`);
+            }
+        }
+        localStorage.setItem(STORAGE_TIER, JSON.stringify(tier));
+        loadCountries();
+        refreshEditSelectors();
+        triggerProvinceUpdate();
+        document.getElementById('addCountryCode').value=''; document.getElementById('addCountryName').value='';
+        document.getElementById('addProvinceCode').value=''; document.getElementById('addProvinceName').value='';
+        document.getElementById('addHospitalCode').value=''; document.getElementById('addHospitalName').value='';
+        alert('添加/更新成功');
+    }
+    
+    // ---------- 数据迁移功能：导出所有数据 ----------
+    function exportAllData() {
+        const data = {
+            tier: localStorage.getItem(STORAGE_TIER),
+            serial: localStorage.getItem(STORAGE_SERIAL),
+            history: localStorage.getItem(STORAGE_HISTORY),
+            version: '1.0'
+        };
+        const jsonStr = JSON.stringify(data, null, 2);
+        const blob = new Blob([jsonStr], {type: 'application/json'});
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.href = url;
+        link.download = `code_generator_backup_${new Date().toISOString().slice(0,19).replace(/:/g, '-')}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        alert('数据已导出，请妥善保存文件。');
+    }
+    
+    // 导入数据
+    function importData(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if (!imported.tier || !imported.serial || !imported.history) {
+                    throw new Error('文件格式不正确，缺少必要字段');
+                }
+                // 覆盖存储
+                localStorage.setItem(STORAGE_TIER, imported.tier);
+                localStorage.setItem(STORAGE_SERIAL, imported.serial);
+                localStorage.setItem(STORAGE_HISTORY, imported.history);
+                // 刷新整个页面UI
+                loadCountries();
+                refreshEditSelectors();
+                renderTodayHistory();
+                triggerProvinceUpdate();
+                // 重置当前编辑目标
+                currentEditTarget = null;
+                alert('数据导入成功！所有配置和历史记录已更新。');
+            } catch(err) {
+                alert('导入失败：' + err.message);
+            }
+        };
+        reader.readAsText(file);
+    }
+    
+    // 导出Excel（原有）
+    function exportExcel() {
+        let hist = JSON.parse(localStorage.getItem(STORAGE_HISTORY)||'[]');
+        const today=new Date();
+        const todayStr=`${today.getFullYear()}${formatTwoDigit(today.getMonth()+1)}${formatTwoDigit(today.getDate())}`;
+        const todayRec=hist.filter(r=> (r.recordDate===todayStr)||(`${r.year}${r.month}${r.day}`===todayStr));
+        if(!todayRec.length) { alert('今日无记录'); return; }
+        const data=[['序号','批号','患者','国家','省份','医院','时间','流水号']];
+        todayRec.forEach((r,i)=>data.push([i+1, r.code, r.patientName, `${r.countryCode}-${r.countryName}`, `${r.provinceCode}-${r.provinceName}`, `${r.hospitalCode}-${r.hospitalName}`, r.formattedTime, r.serial]));
+        const ws=XLSX.utils.aoa_to_sheet(data);
+        const wb=XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, '今日记录');
+        XLSX.writeFile(wb, `生产批号_${todayStr}.xlsx`);
+    }
+    
+    function clearTodayHistory() {
+        if(!confirm('清空今日所有记录，不可恢复')) return;
+        let hist = JSON.parse(localStorage.getItem(STORAGE_HISTORY)||'[]');
+        const todayStr=`${new Date().getFullYear()}${formatTwoDigit(new Date().getMonth()+1)}${formatTwoDigit(new Date().getDate())}`;
+        const newHist = hist.filter(r=> (r.recordDate!==todayStr) && (`${r.year}${r.month}${r.day}`!==todayStr));
+        localStorage.setItem(STORAGE_HISTORY, JSON.stringify(newHist));
+        let serialMap=JSON.parse(localStorage.getItem(STORAGE_SERIAL)||'{}');
+        Object.keys(serialMap).forEach(k=>{ if(k.startsWith(todayStr)) delete serialMap[k]; });
+        localStorage.setItem(STORAGE_SERIAL, JSON.stringify(serialMap));
+        renderTodayHistory();
+        document.getElementById('generatedCode').textContent='—— 未生成 ——';
+        alert('今日记录已清空');
+    }
+    function resetForm() {
+        document.getElementById('patientName').value='';
+        document.getElementById('generatedCode').textContent='—— 未生成 ——';
+        document.getElementById('patientInfo').innerHTML='等待生成编码';
+        document.getElementById('countryWarning').classList.remove('show');
+        document.getElementById('provinceWarning').classList.remove('show');
+        document.getElementById('hospitalWarning').classList.remove('show');
+    }
+    
+    // 绑定事件
+    function bindEvents() {
+        document.getElementById('generateBtn').addEventListener('click', generateCode);
+        document.getElementById('resetBtn').addEventListener('click', resetForm);
+        document.getElementById('addTierBtn').addEventListener('click', addFullTier);
+        document.getElementById('exportExcelBtn').addEventListener('click', exportExcel);
+        document.getElementById('clearHistoryBtn').addEventListener('click', clearTodayHistory);
+        document.getElementById('country').addEventListener('change', triggerProvinceUpdate);
+        document.getElementById('province').addEventListener('change', triggerHospitalUpdate);
+        document.getElementById('editCountrySelect').addEventListener('change', onEditCountryChange);
+        document.getElementById('editProvinceSelect').addEventListener('change', onEditProvinceChange);
+        document.getElementById('editHospitalSelect').addEventListener('change', onEditHospitalChange);
+        document.getElementById('editSelectedBtn').addEventListener('click', editSelected);
+        document.getElementById('deleteSelectedBtn').addEventListener('click', deleteSelected);
+        document.getElementById('modalConfirmBtn').addEventListener('click', saveEdit);
+        document.getElementById('modalCancelBtn').addEventListener('click', closeModal);
+        window.addEventListener('click', (e)=>{ if(e.target===document.getElementById('editModal')) closeModal(); });
+        
+        // 新增导出/导入按钮
+        document.getElementById('exportAllDataBtn').addEventListener('click', exportAllData);
+        const importBtn = document.getElementById('importDataBtn');
+        const fileInput = document.getElementById('importFileInput');
+        importBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) importData(e.target.files[0]);
+            fileInput.value = ''; // 清空以便重复导入同一文件
+        });
+    }
+    
+    function init() {
+        initDateSelectors();
+        initDefaultTier();
+        loadCountries();
+        refreshEditSelectors();
+        renderTodayHistory();
+        bindEvents();
+        triggerHospitalUpdate();
+    }
+    init();
+</script>
+</body>
+</html>
